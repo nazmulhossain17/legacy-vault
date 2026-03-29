@@ -1,50 +1,147 @@
-# Welcome to your Expo app 👋
+# Legacy Vault
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+> Secure Your Digital Legacy
 
-## Get started
+A highly secure, encrypted vault specifically for "End of Life" digital management. Unlike traditional password managers, Legacy Vault allows you to set triggers that automatically distribute your digital assets to designated beneficiaries based on your activity.
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+- **🔐 Secure Digital Vault** - Store passwords, documents, photos, and sensitive information with military-grade 256-bit encryption
+- **👥 Trusted Beneficiaries** - Designate family members or trusted contacts to receive your digital assets
+- **⏰ Smart Triggers** - Set automated rules like "If I don't log in for 6 months, send my photo library to my daughter"
+- **🛡️ Zero Knowledge Architecture** - Only you and your designated beneficiaries can access your data
+- **🔔 Proactive Notifications** - Get alerts before any trigger activates
 
-2. Start the app
+## Why Legacy Vault?
 
-   ```bash
-   npx expo start
-   ```
+We have wills for our money and houses, but our digital lives are often a mess of forgotten passwords. Thousands of people pass away leaving their families locked out of precious memories or important documents.
 
-In the output, you'll find options to open the app in a
+Legacy Vault solves this by providing:
+- Secure storage for your digital assets
+- Automated distribution based on your activity
+- Peace of mind knowing your digital legacy is protected
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Screenshots
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+| Login | Dashboard | Vault | Beneficiaries | Triggers |
+|-------|-----------|-------|---------------|----------|
+| PIN authentication | Overview & stats | Stored items | Trusted contacts | Automation rules |
 
-## Get a fresh project
+## Tech Stack
 
-When you're ready, run:
+- **Framework**: Expo / React Native
+- **Navigation**: Expo Router
+- **State Management**: React Context
+- **Storage**: AsyncStorage (local-only for demo)
+- **Styling**: React Native StyleSheet
+- **Language**: TypeScript
 
+## Getting Started
+
+### Prerequisites
+
+- Node.js 18+
+- npm or yarn
+- Expo CLI (`npm install -g expo-cli`)
+- iOS Simulator or Android Emulator (or Expo Go app on physical device)
+
+### Installation
+
+1. Clone or copy the project files
+
+2. Install dependencies:
 ```bash
-npm run reset-project
+cd legacy-vault
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+3. Start the development server:
+```bash
+npm start
+```
 
-## Learn more
+4. Run on your device:
+   - Press `i` for iOS simulator
+   - Press `a` for Android emulator
+   - Scan QR code with Expo Go app
 
-To learn more about developing your project with Expo, look at the following resources:
+### Demo Credentials
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+The app initializes with demo data. To test:
+1. Open the app (it will show the login screen)
+2. Tap "Don't have an account? Register"
+3. Create a new account with any name, email, and 6-digit PIN
+4. Explore the pre-populated demo data
 
-## Join the community
+## Project Structure
 
-Join our community of developers creating universal apps.
+```
+legacy-vault/
+├── app/
+│   ├── (auth)/           # Authentication screens
+│   │   ├── _layout.tsx
+│   │   ├── index.tsx     # Login screen
+│   │   └── register.tsx  # Registration screen
+│   ├── (tabs)/           # Main app tabs
+│   │   ├── _layout.tsx
+│   │   ├── index.tsx     # Dashboard
+│   │   ├── vault.tsx     # Digital vault
+│   │   ├── beneficiaries.tsx
+│   │   ├── triggers.tsx
+│   │   └── settings.tsx
+│   ├── _layout.tsx       # Root layout
+│   └── index.tsx         # Entry redirect
+├── components/
+│   └── ui/               # Reusable UI components
+│       ├── Button.tsx
+│       ├── Card.tsx
+│       ├── Icons.tsx
+│       ├── Input.tsx
+│       └── ItemCards.tsx
+├── constants/
+│   └── theme.ts          # Design tokens
+├── context/
+│   └── AppContext.tsx    # Global state
+├── hooks/
+│   └── useStorage.ts     # AsyncStorage operations
+├── types/
+│   └── index.ts          # TypeScript definitions
+├── app.json              # Expo config
+├── package.json
+└── tsconfig.json
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Current Limitations
+
+This is a **UI demo** with local storage only. For production use, you would need:
+
+- [ ] Backend API with proper encryption
+- [ ] Secure authentication (biometrics, 2FA)
+- [ ] Cloud storage with end-to-end encryption
+- [ ] Email/SMS verification for beneficiaries
+- [ ] Push notifications for trigger alerts
+- [ ] Document upload functionality
+- [ ] Real-time activity monitoring
+- [ ] Legal compliance (GDPR, etc.)
+
+## Future Roadmap
+
+1. **Backend Integration** - Secure API with proper encryption
+2. **Biometric Auth** - Face ID / Fingerprint unlock
+3. **Cloud Sync** - Encrypted backup across devices
+4. **Beneficiary Verification** - Email/phone verification
+5. **Advanced Triggers** - Date-based, location-based, multi-condition
+6. **Document Scanner** - Scan and store physical documents
+7. **Shared Vaults** - Family vault sharing
+
+## License
+
+MIT License - feel free to use this as a starting point for your own projects.
+
+## Contributing
+
+This is a demo project, but contributions are welcome! Please feel free to submit issues and pull requests.
+
+---
+
+Built with ❤️ for securing digital legacies
