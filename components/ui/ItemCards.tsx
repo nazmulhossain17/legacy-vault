@@ -34,6 +34,7 @@ export function FilterChip({ label, isActive, onPress }: FilterChipProps) {
 // ---- Vault Item Card ----
 interface VaultItemCardProps {
   item: VaultItem;
+  onEdit: () => void;
   onDelete: () => void;
 }
 
@@ -63,7 +64,7 @@ function formatAge(dateStr: string): string {
   return `${Math.floor(days / 30)} month${Math.floor(days / 30) > 1 ? 's' : ''} ago`;
 }
 
-export function VaultItemCard({ item, onDelete }: VaultItemCardProps) {
+export function VaultItemCard({ item, onEdit, onDelete }: VaultItemCardProps) {
   const [showPass, setShowPass] = useState(false);
   const accentColor = TYPE_COLORS[item.type] || Colors.textMuted;
 
@@ -119,6 +120,9 @@ export function VaultItemCard({ item, onDelete }: VaultItemCardProps) {
 
       {/* Footer */}
       <View style={styles.vaultFooter}>
+        <TouchableOpacity style={styles.vaultEditBtn} onPress={onEdit}>
+          <Text style={styles.vaultEditText}>✏️ Edit</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={onDelete}>
           <Text style={styles.deleteIcon}>🗑️</Text>
         </TouchableOpacity>
@@ -306,8 +310,20 @@ const styles = StyleSheet.create({
   },
   vaultFooter: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginTop: Spacing.md,
+  },
+  vaultEditBtn: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.primary + '20',
+  },
+  vaultEditText: {
+    fontSize: FontSizes.sm,
+    color: Colors.primary,
+    fontWeight: '600',
   },
   deleteIcon: {
     fontSize: 18,

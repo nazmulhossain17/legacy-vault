@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "legacy-vault",
+    "name": "Legacy Vault",
     "slug": "legacy-vault",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,7 +9,11 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.nazmulhossain313.legacyvault",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +23,9 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.nazmulhossain313.legacyvault",
+      "backgroundColor": "#111827"
     },
     "web": {
       "output": "static",
@@ -33,9 +39,9 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#111827",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#111827"
           }
         }
       ]
@@ -47,9 +53,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "d547436a-4569-4333-99be-230509a1863a"
+        "projectId": "25ea9c13-b139-4c32-b44d-0ae8fe190efc"
       }
     },
-    "owner": "nazmulhossain313"
+    "owner": "nazmulhossainsiyam"
   }
 }

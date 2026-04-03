@@ -1,14 +1,34 @@
-// ========================================
-// File: context/AppContext.tsx
-// Global App State & Data
-// ========================================
+// ============================================================
+// context/AppContext.tsx
+// Global state — all mutations go through the Express API.
+// JWT is persisted to AsyncStorage via services/api.ts.
+// ============================================================
 
-import React, { createContext, useContext, useState } from 'react';
+import {
+  ApiError,
+  ApiUser,
+  authApi,
+  beneficiariesApi,
+  clearToken,
+  saveToken,
+  triggersApi,
+  vaultApi,
+} from '@/services/api';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import { Alert } from 'react-native';
 
+// ── Types (mirror backend shapes) ────────────────────────────
 export type VaultItemType = 'password' | 'document' | 'photo' | 'card' | 'note';
 
 export interface VaultItem {
-  id: string;
+  _id: string;           // MongoDB ObjectId string
+  id?: string;           // alias for screens still using .id
   type: VaultItemType;
   title: string;
   category: string;
@@ -22,7 +42,8 @@ export interface VaultItem {
 }
 
 export interface Beneficiary {
-  id: string;
+  _id: string;
+  id?: string;
   fullName: string;
   email: string;
   phone: string;
@@ -40,20 +61,20 @@ export interface TriggerAction {
 }
 
 export interface Trigger {
-  id: string;
+  _id: string;
+  id?: string;
   name: string;
-  inactivityPeriod: number; // days
+  inactivityPeriod: number;
   status: 'active' | 'pending' | 'triggered';
   isEnabled: boolean;
-  timeRemaining?: number; // days
+  timeRemaining?: number;
   actions: TriggerAction[];
 }
 
 export interface User {
-  id: string;
+  _id: string;
   fullName: string;
   email: string;
-  pin: string;
 }
 
 interface AppStats {
@@ -68,195 +89,70 @@ interface AppContextType {
   vaultItems: VaultItem[];
   beneficiaries: Beneficiary[];
   triggers: Trigger[];
-  login: (pin: string) => Promise<boolean>;
+  isLoading: boolean;
+
+  // Auth
+  login: (email: string, pin: string) => Promise<boolean>;
   logout: () => Promise<void>;
   register: (fullName: string, email: string, pin: string) => Promise<boolean>;
-  deleteItem: (id: string) => void;
-  deleteBeneficiaryAction: (id: string) => void;
+
+  // Vault CRUD
+  addVaultItem: (item: Omit<VaultItem, '_id' | 'updatedAt'>) => Promise<void>;
+  updateVaultItem: (id: string, updates: Partial<VaultItem>) => Promise<void>;
+  deleteItem: (id: string) => Promise<void>;
+
+  // Beneficiary CRUD
+  addBeneficiary: (b: Omit<Beneficiary, '_id' | 'isVerified' | 'assignedItems' | 'avatarColor'>) => Promise<void>;
+  updateBeneficiary: (id: string, updates: Partial<Beneficiary>) => Promise<void>;
+  deleteBeneficiaryAction: (id: string) => Promise<void>;
+
+  // Trigger CRUD
+  addTrigger: (t: Omit<Trigger, '_id'>) => Promise<void>;
   updateTriggerAction: (id: string, updates: Partial<Trigger>) => Promise<void>;
-  deleteTriggerAction: (id: string) => void;
+  deleteTriggerAction: (id: string) => Promise<void>;
 }
 
-const MOCK_USER: User = {
-  id: '1',
-  fullName: 'John Doe',
-  email: 'john@example.com',
-  pin: '123456',
-};
+// ── Normalise: add .id alias so existing screens work ────────
+const norm = <T extends { _id: string }>(d: T): T & { id: string } =>
+  ({ ...d, id: d._id });
 
-const MOCK_VAULT_ITEMS: VaultItem[] = [
-  {
-    id: '1',
-    type: 'password',
-    title: 'Gmail Account',
-    category: 'Email',
-    username: 'john@gmail.com',
-    password: '••••••••',
-    url: 'gmail.com',
-    updatedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: '2',
-    type: 'password',
-    title: 'Bank of America',
-    category: 'Banking',
-    username: 'john.doe',
-    password: '••••••••',
-    url: 'bankofamerica.com',
-    updatedAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: '3',
-    type: 'document',
-    title: 'Last Will & Testament',
-    category: 'Legal',
-    notes: 'Updated will document 2026',
-    updatedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: '4',
-    type: 'photo',
-    title: 'Family Photos (2024)',
-    category: 'Memories',
-    updatedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: '5',
-    type: 'photo',
-    title: 'Vacation Photos',
-    category: 'Memories',
-    updatedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-  {
-    id: '6',
-    type: 'card',
-    title: 'Chase Visa',
-    category: 'Banking',
-    updatedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-  },
-];
-
-const MOCK_BENEFICIARIES: Beneficiary[] = [
-  {
-    id: '1',
-    fullName: 'Sarah Johnson',
-    email: 'sarah.j@email.com',
-    phone: '+1 (555) 123-4567',
-    relationship: 'Daughter',
-    isVerified: true,
-    assignedItems: ['1', '2', '3', '4', '5', '6', '7', '8'],
-    avatarColor: '#6C5CE7',
-  },
-  {
-    id: '2',
-    fullName: 'Michael Johnson',
-    email: 'michael.j@email.com',
-    phone: '+1 (555) 234-5678',
-    relationship: 'Son',
-    isVerified: true,
-    assignedItems: ['1', '2', '3', '4', '5', '6'],
-    avatarColor: '#4A90D9',
-  },
-  {
-    id: '3',
-    fullName: 'Emma Wilson',
-    email: 'emma.w@email.com',
-    phone: '+1 (555) 345-6789',
-    relationship: 'Sister',
-    isVerified: false,
-    assignedItems: ['1', '2', '3', '4'],
-    avatarColor: '#00B894',
-  },
-];
-
-const MOCK_TRIGGERS: Trigger[] = [
-  {
-    id: '1',
-    name: 'Inactivity - 6 Months',
-    inactivityPeriod: 180,
-    status: 'active',
-    isEnabled: true,
-    timeRemaining: 138,
-    actions: [
-      {
-        type: 'send',
-        description: 'Send photo library',
-        targetBeneficiaryId: '1',
-        itemIds: ['4', '5'],
-      },
-    ],
-  },
-  {
-    id: '2',
-    name: 'Inactivity - 6 Months',
-    inactivityPeriod: 180,
-    status: 'active',
-    isEnabled: true,
-    timeRemaining: 138,
-    actions: [
-      {
-        type: 'send',
-        description: 'Send financial docs',
-        targetBeneficiaryId: '2',
-        itemIds: ['2', '6'],
-      },
-    ],
-  },
-  {
-    id: '3',
-    name: 'Inactivity - 1 Year',
-    inactivityPeriod: 365,
-    status: 'active',
-    isEnabled: true,
-    timeRemaining: 320,
-    actions: [
-      {
-        type: 'send',
-        description: 'Send all items',
-        targetBeneficiaryId: '1',
-        itemIds: ['1', '2', '3'],
-      },
-    ],
-  },
-  {
-    id: '4',
-    name: 'Date Trigger - 2027',
-    inactivityPeriod: 0,
-    status: 'pending',
-    isEnabled: false,
-    actions: [
-      {
-        type: 'notify',
-        description: 'Notify all beneficiaries',
-        itemIds: [],
-      },
-    ],
-  },
-  {
-    id: '5',
-    name: 'Inactivity - 3 Months',
-    inactivityPeriod: 90,
-    status: 'active',
-    isEnabled: true,
-    timeRemaining: 48,
-    actions: [
-      {
-        type: 'send',
-        description: 'Send documents',
-        targetBeneficiaryId: '3',
-        itemIds: ['3'],
-      },
-    ],
-  },
-];
-
+// ── Context ───────────────────────────────────────────────────
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [vaultItems, setVaultItems] = useState<VaultItem[]>(MOCK_VAULT_ITEMS);
-  const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>(MOCK_BENEFICIARIES);
-  const [triggers, setTriggers] = useState<Trigger[]>(MOCK_TRIGGERS);
+  const [user, setUser]               = useState<User | null>(null);
+  const [vaultItems, setVaultItems]   = useState<VaultItem[]>([]);
+  const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
+  const [triggers, setTriggers]       = useState<Trigger[]>([]);
+  const [isLoading, setIsLoading]     = useState(true);
+
+  // ── On mount: try to restore session from stored token ──────
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await authApi.me();
+        if (res.success) {
+          setUser(res.user);
+          await loadAll();
+        }
+      } catch {
+        // no valid token — stay on login screen
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+  }, []);
+
+  const loadAll = async () => {
+    const [v, b, t] = await Promise.all([
+      vaultApi.list(),
+      beneficiariesApi.list(),
+      triggersApi.list(),
+    ]);
+    setVaultItems(v.data.map(norm));
+    setBeneficiaries(b.data.map(norm));
+    setTriggers(t.data.map(norm));
+  };
 
   const stats: AppStats = {
     storedItems: vaultItems.length,
@@ -264,58 +160,104 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     activeTriggers: triggers.filter((t) => t.status === 'active').length,
   };
 
-  const login = async (pin: string): Promise<boolean> => {
-    await new Promise((r) => setTimeout(r, 600));
-    if (pin === MOCK_USER.pin) {
-      setUser(MOCK_USER);
+  // ── Auth ─────────────────────────────────────────────────────
+  const login = useCallback(async (email: string, pin: string): Promise<boolean> => {
+    try {
+      const res = await authApi.login(email, pin);
+      await saveToken(res.token);
+      setUser(res.user);
+      await loadAll();
       return true;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return false;
+      throw err;
     }
-    return false;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
+    try { await authApi.logout(); } catch { /* ignore */ }
+    await clearToken();
     setUser(null);
-  };
+    setVaultItems([]);
+    setBeneficiaries([]);
+    setTriggers([]);
+  }, []);
 
-  const register = async (fullName: string, email: string, pin: string): Promise<boolean> => {
-    await new Promise((r) => setTimeout(r, 800));
-    setUser({ id: '2', fullName, email, pin });
-    return true;
-  };
+  const register = useCallback(async (
+    fullName: string, email: string, pin: string
+  ): Promise<boolean> => {
+    try {
+      const res = await authApi.register(fullName, email, pin);
+      await saveToken(res.token);
+      setUser(res.user);
+      return true;
+    } catch (err) {
+      if (err instanceof ApiError) {
+        Alert.alert('Registration failed', err.message);
+        return false;
+      }
+      throw err;
+    }
+  }, []);
 
-  const deleteItem = (id: string) => {
-    setVaultItems((prev) => prev.filter((item) => item.id !== id));
-  };
+  // ── Vault CRUD ────────────────────────────────────────────────
+  const addVaultItem = useCallback(async (item: Omit<VaultItem, '_id' | 'updatedAt'>) => {
+    const res = await vaultApi.create(item);
+    setVaultItems((prev) => [norm(res.data), ...prev]);
+  }, []);
 
-  const deleteBeneficiaryAction = (id: string) => {
-    setBeneficiaries((prev) => prev.filter((b) => b.id !== id));
-  };
+  const updateVaultItem = useCallback(async (id: string, updates: Partial<VaultItem>) => {
+    const res = await vaultApi.update(id, updates);
+    setVaultItems((prev) => prev.map((i) => (i._id === id ? norm(res.data) : i)));
+  }, []);
 
-  const updateTriggerAction = async (id: string, updates: Partial<Trigger>) => {
-    setTriggers((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, ...updates } : t))
-    );
-  };
+  const deleteItem = useCallback(async (id: string) => {
+    await vaultApi.remove(id);
+    setVaultItems((prev) => prev.filter((i) => i._id !== id));
+  }, []);
 
-  const deleteTriggerAction = (id: string) => {
-    setTriggers((prev) => prev.filter((t) => t.id !== id));
-  };
+  // ── Beneficiary CRUD ──────────────────────────────────────────
+  const addBeneficiary = useCallback(async (
+    b: Omit<Beneficiary, '_id' | 'isVerified' | 'assignedItems' | 'avatarColor'>
+  ) => {
+    const res = await beneficiariesApi.create(b);
+    setBeneficiaries((prev) => [...prev, norm(res.data)]);
+  }, []);
+
+  const updateBeneficiary = useCallback(async (id: string, updates: Partial<Beneficiary>) => {
+    const res = await beneficiariesApi.update(id, updates);
+    setBeneficiaries((prev) => prev.map((b) => (b._id === id ? norm(res.data) : b)));
+  }, []);
+
+  const deleteBeneficiaryAction = useCallback(async (id: string) => {
+    await beneficiariesApi.remove(id);
+    setBeneficiaries((prev) => prev.filter((b) => b._id !== id));
+  }, []);
+
+  // ── Trigger CRUD ──────────────────────────────────────────────
+  const addTrigger = useCallback(async (t: Omit<Trigger, '_id'>) => {
+    const res = await triggersApi.create(t);
+    setTriggers((prev) => [...prev, norm(res.data)]);
+  }, []);
+
+  const updateTriggerAction = useCallback(async (id: string, updates: Partial<Trigger>) => {
+    const res = await triggersApi.update(id, updates);
+    setTriggers((prev) => prev.map((t) => (t._id === id ? norm(res.data) : t)));
+  }, []);
+
+  const deleteTriggerAction = useCallback(async (id: string) => {
+    await triggersApi.remove(id);
+    setTriggers((prev) => prev.filter((t) => t._id !== id));
+  }, []);
 
   return (
     <AppContext.Provider
       value={{
-        user,
-        stats,
-        vaultItems,
-        beneficiaries,
-        triggers,
-        login,
-        logout,
-        register,
-        deleteItem,
-        deleteBeneficiaryAction,
-        updateTriggerAction,
-        deleteTriggerAction,
+        user, stats, vaultItems, beneficiaries, triggers, isLoading,
+        login, logout, register,
+        addVaultItem, updateVaultItem, deleteItem,
+        addBeneficiary, updateBeneficiary, deleteBeneficiaryAction,
+        addTrigger, updateTriggerAction, deleteTriggerAction,
       }}
     >
       {children}
